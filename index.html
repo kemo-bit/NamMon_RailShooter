@@ -1,0 +1,2605 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>ล่องเรือปืนฉีดน้ำมนต์ปราบผี (Temple Rail Shooter 2.5D)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --gold: #ffd166;
+      --gold-deep: #f4a261;
+      --orange: #ff7b00;
+      --plum: #241038;
+      --plum-soft: rgba(36, 16, 56, 0.82);
+      --red-talisman: #e63946;
+      --cream: #fff7e6;
+      --pink: #ff8fab;
+      --mint: #52e5b7;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: #1a0c2e;
+      font-family: 'Kanit', 'Noto Sans Thai', 'Segoe UI', Tahoma, sans-serif;
+      color: var(--cream);
+      touch-action: none;
+    }
+
+    #game-container {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      cursor: crosshair;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Screen hit flash */
+    #damage-flash {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle, rgba(255, 60, 60, 0) 35%, rgba(220, 20, 40, 0.72) 100%);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.12s ease-out;
+      z-index: 15;
+    }
+
+    #holy-flash {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle, rgba(255, 224, 120, 0.25) 0%, rgba(255, 190, 60, 0) 70%);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.15s ease-out;
+      z-index: 14;
+    }
+
+    /* Floating score popups layer */
+    #popup-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 18;
+      overflow: hidden;
+    }
+
+    .score-popup {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      font-weight: 800;
+      font-size: clamp(18px, 3.2vw, 28px);
+      color: #ffe66d;
+      text-shadow: 0 2px 0 #7a2e00, 0 0 12px rgba(255, 200, 40, 0.9);
+      white-space: nowrap;
+      animation: floatUp 0.85s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+    }
+
+    @keyframes floatUp {
+      0% { opacity: 0; transform: translate(-50%, -20%) scale(0.7); }
+      15% { opacity: 1; transform: translate(-50%, -60%) scale(1.18); }
+      100% { opacity: 0; transform: translate(-50%, -185%) scale(0.95); }
+    }
+
+    /* Custom reticle */
+    #reticle {
+      position: fixed;
+      width: 48px;
+      height: 48px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 16;
+      display: none;
+      transition: transform 0.06s ease-out;
+    }
+
+    #reticle.firing {
+      transform: translate(-50%, -50%) scale(0.84) rotate(15deg);
+    }
+
+    /* Top Audio Controls (always accessible) */
+    #audio-controls {
+      position: fixed;
+      top: max(12px, env(safe-area-inset-top));
+      right: max(12px, env(safe-area-inset-right));
+      display: flex;
+      gap: 8px;
+      z-index: 60;
+    }
+
+    .audio-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 7px 11px;
+      border-radius: 999px;
+      border: 2px solid rgba(255, 209, 102, 0.7);
+      background: rgba(28, 12, 46, 0.82);
+      color: var(--gold);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 3px 10px rgba(0,0,0,0.35);
+      transition: transform 0.12s, background 0.15s, opacity 0.15s;
+    }
+
+    .audio-btn:hover { transform: translateY(-1px); }
+    .audio-btn:active { transform: scale(0.95); }
+    .audio-btn.muted {
+      opacity: 0.58;
+      border-color: rgba(255, 255, 255, 0.35);
+      color: #cbbad9;
+    }
+
+    /* HUD */
+    #hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      display: none;
+      padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    }
+
+    .hud-left {
+      position: absolute;
+      top: max(12px, env(safe-area-inset-top));
+      left: max(12px, env(safe-area-inset-left));
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 48vw;
+    }
+
+    .hud-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(28, 12, 46, 0.78);
+      border: 2px solid rgba(255, 209, 102, 0.65);
+      border-radius: 14px;
+      padding: 6px 12px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+      backdrop-filter: blur(6px);
+    }
+
+    .merit-label {
+      font-size: 13px;
+      color: #ffe2a8;
+      font-weight: 600;
+    }
+
+    .merit-value {
+      font-size: clamp(20px, 3.6vw, 26px);
+      font-weight: 800;
+      color: var(--gold);
+      line-height: 1;
+      text-shadow: 0 2px 0 #662400;
+    }
+
+    .hearts-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: clamp(18px, 3.4vw, 22px);
+      line-height: 1;
+    }
+
+    .heart {
+      display: inline-block;
+      transition: transform 0.2s, opacity 0.2s, filter 0.2s;
+      filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5));
+    }
+
+    .heart.lost {
+      opacity: 0.22;
+      filter: grayscale(1);
+      transform: scale(0.75);
+    }
+
+    /* Progress bar */
+    .hud-progress {
+      position: absolute;
+      bottom: max(14px, env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(440px, 84vw);
+      background: rgba(28, 12, 46, 0.8);
+      border: 2px solid rgba(255, 209, 102, 0.65);
+      border-radius: 16px;
+      padding: 8px 14px 10px;
+      box-shadow: 0 4px 18px rgba(0,0,0,0.45);
+      backdrop-filter: blur(6px);
+    }
+
+    .progress-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: clamp(12px, 2.5vw, 14px);
+      font-weight: 700;
+      color: #ffe2a8;
+      margin-bottom: 5px;
+    }
+
+    .progress-track {
+      position: relative;
+      width: 100%;
+      height: 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+      border: 1px solid rgba(255, 209, 102, 0.35);
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #ff7b00, #ffd166, #fff1a8);
+      box-shadow: 0 0 10px rgba(255, 209, 102, 0.75);
+      transition: width 0.1s linear;
+    }
+
+    .hud-tip {
+      position: absolute;
+      bottom: max(68px, calc(env(safe-area-inset-bottom) + 60px));
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 13px;
+      font-weight: 600;
+      color: rgba(255, 240, 200, 0.9);
+      text-shadow: 0 2px 4px rgba(0,0,0,0.75);
+      white-space: nowrap;
+      opacity: 1;
+      transition: opacity 0.8s ease;
+    }
+
+    .hud-tip.hidden { opacity: 0; }
+
+    /* Overlay Screens */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: radial-gradient(circle at 50% 30%, rgba(120, 48, 120, 0.42), rgba(18, 6, 32, 0.82));
+      backdrop-filter: blur(4px);
+    }
+
+    .overlay.hidden { display: none; }
+
+    .panel {
+      position: relative;
+      width: min(500px, 94vw);
+      max-height: 92dvh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, rgba(48, 20, 74, 0.94) 0%, rgba(25, 10, 42, 0.96) 100%);
+      border: 3px solid var(--gold);
+      border-radius: 26px;
+      padding: clamp(20px, 4vw, 30px) clamp(18px, 4vw, 28px);
+      text-align: center;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.65), 0 0 0 4px rgba(255, 123, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    }
+
+    .badge-top {
+      display: inline-block;
+      padding: 4px 14px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #ff7b00, #e63946);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      margin-bottom: 10px;
+      box-shadow: 0 3px 10px rgba(230, 57, 70, 0.45);
+    }
+
+    h1.game-title {
+      margin: 0;
+      font-size: clamp(26px, 5.8vw, 38px);
+      font-weight: 800;
+      line-height: 1.18;
+      color: #ffe380;
+      text-shadow: 0 3px 0 #7c2600, 0 6px 18px rgba(255, 140, 0, 0.45);
+    }
+
+    .game-subtitle {
+      margin: 6px 0 14px;
+      font-size: clamp(14px, 3vw, 16px);
+      color: #f3d6ff;
+      font-weight: 600;
+    }
+
+    .preview-strip {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 20px;
+      margin: 12px auto 16px;
+      padding: 10px 16px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px dashed rgba(255, 209, 102, 0.45);
+    }
+
+    .preview-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      color: #ffe6b8;
+      font-weight: 600;
+    }
+
+    .pixel-canvas {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    .preview-canvas {
+      width: 60px;
+      height: 60px;
+      animation: bobbing 1.8s ease-in-out infinite;
+    }
+
+    .preview-canvas.alt {
+      animation-delay: -0.9s;
+    }
+
+    @keyframes bobbing {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+
+    .start-instructions {
+      font-size: 14px;
+      line-height: 1.5;
+      color: #f8e8c8;
+      margin-bottom: 18px;
+    }
+
+    .saved-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 14px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(82, 229, 183, 0.16);
+      border: 1px solid rgba(82, 229, 183, 0.65);
+      color: #8fffdb;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .saved-badge.hidden { display: none; }
+
+    .btn-primary {
+      width: 100%;
+      border: none;
+      border-radius: 18px;
+      padding: 15px 22px;
+      font-family: inherit;
+      font-size: clamp(18px, 4vw, 22px);
+      font-weight: 800;
+      color: #3a1200;
+      background: linear-gradient(180deg, #ffe97d 0%, #ffb703 55%, #fb8500 100%);
+      box-shadow: 0 6px 0 #9c3b00, 0 12px 24px rgba(255, 136, 0, 0.45);
+      cursor: pointer;
+      transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.12s;
+    }
+
+    .btn-primary:hover { filter: brightness(1.06); transform: translateY(-1px); }
+    .btn-primary:active { transform: translateY(4px); box-shadow: 0 2px 0 #9c3b00, 0 4px 10px rgba(255, 136, 0, 0.35); }
+
+    .btn-secondary {
+      width: 100%;
+      border: 2px solid rgba(255, 209, 102, 0.6);
+      border-radius: 16px;
+      padding: 12px 18px;
+      font-family: inherit;
+      font-size: 16px;
+      font-weight: 700;
+      color: #ffe2a8;
+      background: rgba(255, 255, 255, 0.08);
+      cursor: pointer;
+      transition: transform 0.1s, background 0.15s;
+    }
+
+    .btn-secondary:hover { background: rgba(255, 255, 255, 0.15); }
+    .btn-secondary:active { transform: scale(0.98); }
+
+    .btn-secondary.coming-soon {
+      border-style: dashed;
+      border-color: rgba(255, 143, 171, 0.7);
+      color: #ffc2d4;
+      background: rgba(230, 57, 70, 0.14);
+    }
+
+    .btn-row {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    /* Reward Showcase */
+    .reward-stage {
+      position: relative;
+      width: 156px;
+      height: 156px;
+      margin: 10px auto 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .reward-rays {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: repeating-conic-gradient(
+        from 0deg,
+        rgba(255, 224, 102, 0.48) 0deg 15deg,
+        rgba(255, 150, 0, 0.06) 15deg 30deg
+      );
+      animation: spinSlow 8s linear infinite;
+      mask-image: radial-gradient(circle, black 35%, transparent 72%);
+      -webkit-mask-image: radial-gradient(circle, black 35%, transparent 72%);
+    }
+
+    @keyframes spinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .reward-canvas {
+      position: relative;
+      width: 108px;
+      height: 108px;
+      filter: drop-shadow(0 6px 18px rgba(255, 200, 60, 0.75));
+      animation: popReward 0.75s cubic-bezier(0.2, 1.5, 0.4, 1) forwards, bobbing 2.1s ease-in-out 0.75s infinite;
+    }
+
+    @keyframes popReward {
+      0% { transform: scale(0.1) rotate(-18deg); opacity: 0; }
+      70% { transform: scale(1.16) rotate(6deg); opacity: 1; }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+
+    .unlock-banner {
+      padding: 12px 14px;
+      border-radius: 16px;
+      background: linear-gradient(90deg, rgba(230, 57, 70, 0.28), rgba(255, 183, 3, 0.28));
+      border: 2px solid #ffd166;
+      color: #fff3b0;
+      font-weight: 700;
+      font-size: clamp(14px, 3vw, 16px);
+      line-height: 1.45;
+      margin: 10px 0 8px;
+      box-shadow: 0 0 18px rgba(255, 190, 60, 0.22);
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin: 12px 0;
+    }
+
+    .stat-box {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 209, 102, 0.35);
+      border-radius: 14px;
+      padding: 10px 8px;
+    }
+
+    .stat-label {
+      font-size: 12px;
+      color: #e4ccf5;
+    }
+
+    .stat-val {
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--gold);
+    }
+
+    /* Small notice toast */
+    #toast {
+      position: fixed;
+      top: 72px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-16px);
+      background: rgba(30, 12, 50, 0.94);
+      border: 2px solid var(--gold);
+      color: #ffe8a3;
+      padding: 9px 18px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 700;
+      z-index: 70;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s, transform 0.25s;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.45);
+      white-space: nowrap;
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="game-canvas"></canvas>
+  </div>
+
+  <!-- Flashes & popups -->
+  <div id="holy-flash"></div>
+  <div id="damage-flash"></div>
+  <div id="popup-layer"></div>
+
+  <!-- Custom golden aiming reticle -->
+  <svg id="reticle" viewBox="0 0 64 64" fill="none">
+    <circle cx="32" cy="32" r="22" stroke="#ffd166" stroke-width="3" stroke-dasharray="10 6"/>
+    <circle cx="32" cy="32" r="5" fill="#fff1a8" stroke="#ff7b00" stroke-width="2"/>
+    <line x1="32" y1="2" x2="32" y2="14" stroke="#ffd166" stroke-width="3" stroke-linecap="round"/>
+    <line x1="32" y1="50" x2="32" y2="62" stroke="#ffd166" stroke-width="3" stroke-linecap="round"/>
+    <line x1="2" y1="32" x2="14" y2="32" stroke="#ffd166" stroke-width="3" stroke-linecap="round"/>
+    <line x1="50" y1="32" x2="62" y2="32" stroke="#ffd166" stroke-width="3" stroke-linecap="round"/>
+  </svg>
+
+  <!-- Separate BGM & SFX toggles -->
+  <div id="audio-controls">
+    <button id="btn-bgm" class="audio-btn" type="button" title="เปิด/ปิด เพลงประกอบ">🎵 เพลง</button>
+    <button id="btn-sfx" class="audio-btn" type="button" title="เปิด/ปิด เสียงเอฟเฟกต์">🔊 เสียง</button>
+  </div>
+
+  <!-- In-game HUD -->
+  <div id="hud">
+    <div class="hud-left">
+      <div class="hud-pill">
+        <div>
+          <div class="merit-label">แต้มบุญ</div>
+          <div id="hud-score" class="merit-value">0</div>
+        </div>
+      </div>
+      <div class="hud-pill">
+        <div class="hearts-row" id="hud-hearts" aria-label="พลังใจ"></div>
+      </div>
+    </div>
+
+    <div id="hud-tip" class="hud-tip">คลิก / แตะค้างที่ผี เพื่อฉีดน้ำมนต์สีทอง!</div>
+
+    <div class="hud-progress">
+      <div class="progress-header">
+        <span id="hud-level-name">ด่านที่ 1: คลองหน้าวัดยามพลบค่ำ</span>
+        <span id="hud-time">60 วิ</span>
+      </div>
+      <div class="progress-track">
+        <div id="hud-progress-fill" class="progress-fill"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast"></div>
+
+  <!-- Start Screen -->
+  <div id="screen-start" class="overlay">
+    <div class="panel">
+      <div class="badge-top">TEMPLE RAIL SHOOTER 2.5D</div>
+      <h1 class="game-title">ล่องเรือปืนฉีดน้ำมนต์<br/>ปราบผี</h1>
+      <div class="game-subtitle">ด่านที่ 1: คลองหน้าวัดยามพลบค่ำ</div>
+
+      <div class="preview-strip">
+        <div class="preview-item">
+          <canvas id="preview-krasue" class="pixel-canvas preview-canvas" width="24" height="24"></canvas>
+          <span>ผีกระสือจิ๋ว</span>
+        </div>
+        <div class="preview-item">
+          <canvas id="preview-bat" class="pixel-canvas preview-canvas alt" width="24" height="24"></canvas>
+          <span>ค้างคาวง่วงนอน</span>
+        </div>
+        <div class="preview-item">
+          <canvas id="preview-lotus" class="pixel-canvas preview-canvas" width="24" height="24"></canvas>
+          <span>ดอกบัว +100</span>
+        </div>
+      </div>
+
+      <div id="saved-unlock-badge" class="saved-badge hidden">
+        🏺 ปลดล็อกแล้ว: หม้อลงอาคม (เก็บในคลังพร้อมด่าน 2)
+      </div>
+
+      <div class="start-instructions">
+        เล็งด้วย <b>เมาส์ / แตะหน้าจอ</b> เพื่อยิงน้ำมนต์สีทองส่งผีขึ้นสวรรค์<br/>
+        ประคองเรือให้รอดครบ <b>60 วินาที</b> เพื่อปลดล็อกของขลังลับ!
+      </div>
+
+      <button id="btn-start" class="btn-primary" type="button">
+        เริ่มเกม (ล่องเรือซัดน้ำมนต์)
+      </button>
+    </div>
+  </div>
+
+  <!-- Stage Clear Screen -->
+  <div id="screen-win" class="overlay hidden">
+    <div class="panel">
+      <div class="badge-top">🎉 ผ่านด่านสำเร็จ!</div>
+      <h1 class="game-title">บุญรักษา รอดปลอดภัย!</h1>
+      <div class="game-subtitle" id="win-level-name">ด่านที่ 1: คลองหน้าวัดยามพลบค่ำ</div>
+
+      <div class="reward-stage">
+        <div class="reward-rays"></div>
+        <canvas id="reward-item-canvas" class="pixel-canvas reward-canvas" width="24" height="24"></canvas>
+      </div>
+
+      <div id="unlock-message" class="unlock-banner">
+        ปลดล็อก: หม้อลงอาคม! นำไปใช้ดูดผีพร้อมกันทั้งจอได้ในด่านที่ 2
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-label">แต้มบุญรวม</div>
+          <div id="win-score" class="stat-val">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">ผีที่ส่งขึ้นสวรรค์</div>
+          <div id="win-purified" class="stat-val">0</div>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button id="btn-replay-win" class="btn-primary" type="button">เล่นซ้ำ</button>
+        <button id="btn-next-level" class="btn-secondary coming-soon" type="button">ไปด่านที่ 2 (เร็วๆ นี้)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over Screen -->
+  <div id="screen-gameover" class="overlay hidden">
+    <div class="panel">
+      <div class="badge-top" style="background: linear-gradient(90deg, #6a040f, #d00000);">พลังใจหมดแล้ว!</div>
+      <h1 class="game-title">ผีแกล้งจนเรือโคลง!</h1>
+      <div class="game-subtitle">ตั้งสมาธิใหม่ แล้วลองล่องเรือซัดน้ำมนต์อีกครั้งนะ</div>
+
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-label">แต้มบุญที่ได้</div>
+          <div id="over-score" class="stat-val">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">เวลาที่รอด</div>
+          <div id="over-time" class="stat-val">0 วิ</div>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button id="btn-replay-over" class="btn-primary" type="button">ลองใหม่อีกครั้ง</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Three.js (UMD build for instant compatibility on Netlify Drop & local file://) -->
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+  <script>
+    (() => {
+      'use strict';
+
+      /* =========================================================================
+       * 1) DATA-DRIVEN ARCHITECTURE: LEVELS, ITEMS & SAVE DATA
+       * -------------------------------------------------------------------------
+       * วิธีเพิ่มด่าน 2, 3, 4 ในอนาคต:
+       *   1. คัดลอกออบเจกต์ในอาเรย์ LEVELS ด้านล่าง แล้ววางต่อท้าย
+       *   2. กำหนดค่า id, name, durationSec, skyColors, fogColor, enemyPool,
+       *      spawnInterval, maxSimultaneous, railPoints, และ rewardItemId
+       *   3. หากมีศัตรูใหม่ ให้เพิ่ม Pixel Art 24x24 ใน PIXEL_ART และเพิ่มสเปกใน ENEMY_TYPES
+       *   4. หากมีไอเทมปลดล็อกใหม่ ให้เพิ่มใน ITEM_CATALOG พร้อมกำหนดฟังก์ชันใช้งาน
+       *      ใน ULTIMATE_HANDLERS (เช่น 'magic_pot' สำหรับดูดผีทั้งจอในด่านที่ 2)
+       * ========================================================================= */
+
+      const SAVE_KEY = 'temple_rail_shooter_save_v1';
+
+      const ITEM_CATALOG = {
+        magic_pot: {
+          id: 'magic_pot',
+          name: 'หม้อลงอาคม (ผ้ายันต์สีแดง)',
+          spriteKey: 'magic_pot',
+          unlockText: 'ปลดล็อก: หม้อลงอาคม! นำไปใช้ดูดผีพร้อมกันทั้งจอได้ในด่านที่ 2',
+          description: 'กดใช้เพื่อดูดผีทั้งหมดบนหน้าจอเข้าหม้อลงอาคม พร้อมรับแต้มบุญทันที!'
+        }
+        /* ตัวอย่างไอเทมด่าน 2/3 ในอนาคต:
+        ,holy_bell: {
+          id: 'holy_bell',
+          name: 'ระฆังทองวัดเก่า',
+          spriteKey: 'lotus',
+          unlockText: 'ปลดล็อก: ระฆังทองวัดเก่า! ชะลอผีทั้งคลองได้ชั่วคราว',
+          description: 'ส่งคลื่นเสียงระฆังทำให้ผีช้าลง 5 วินาที'
+        }
+        */
+      };
+
+      // โครงสร้างศัตรู (แยกจากโค้ดเกมหลักเพื่อขยายง่าย)
+      const ENEMY_TYPES = {
+        krasue: {
+          id: 'krasue',
+          name: 'ผีกระสือจิ๋ว',
+          spriteKey: 'krasue',
+          hp: 1,
+          score: 100,
+          scale: 2.35,
+          travelDuration: 6.2,   // วินาทีจากระยะไกลจนถึงเรือ
+          bobAmp: 0.45,
+          bobSpeed: 3.4,
+          swayAmp: 0.85,
+          swaySpeed: 1.6,
+          animFps: 4.5,
+          hitRadius: 1.35,
+          yMin: 1.5,
+          yMax: 4.2
+        },
+        bat: {
+          id: 'bat',
+          name: 'ค้างคาวง่วงนอน',
+          spriteKey: 'bat',
+          hp: 1,
+          score: 100,
+          scale: 2.15,
+          travelDuration: 5.5,
+          bobAmp: 0.55,
+          bobSpeed: 4.8,
+          swayAmp: 1.35,
+          swaySpeed: 2.2,
+          animFps: 6.0,
+          hitRadius: 1.35,
+          yMin: 2.1,
+          yMax: 5.0
+        }
+      };
+
+      // รายการด่านทั้งหมด (Data-Driven)
+      const LEVELS = [
+        {
+          id: 1,
+          name: 'ด่านที่ 1: คลองหน้าวัดยามพลบค่ำ',
+          durationSec: 60,
+          railSpeedFactor: 1.0,
+          // สีบรรยากาศยามพลบค่ำโทนส้มม่วงอบอุ่น
+          sky: {
+            top: '#241046',
+            mid: '#6d2c68',
+            horizon: '#f48c42',
+            glow: '#ffd080'
+          },
+          fog: { color: 0x5d2f5c, near: 22, far: 92 },
+          waterColor: 0x26214a,
+          ambientLight: { color: 0xffb38a, intensity: 1.15 },
+          sunLight: { color: 0xff9e5e, intensity: 1.35 },
+          // สปอว์นศัตรู
+          enemyPool: [
+            { type: 'krasue', weight: 58 },
+            { type: 'bat', weight: 42 }
+          ],
+          spawnIntervalStart: 1.45, // ช่วงต้นด่าน
+          spawnIntervalEnd: 0.72,   // ช่วงท้ายด่านเร้าใจขึ้น
+          maxSimultaneous: 6,
+          // รางวัลปลดล็อกเมื่อผ่านด่าน
+          rewardItemId: 'magic_pot',
+          // เส้นทางเรือโค้ง (CatmullRomCurve3)
+          railPoints: [
+            [0, 0, 0],
+            [7, 0, -28],
+            [-4, 0, -58],
+            [-14, 0, -88],
+            [2, 0, -118],
+            [16, 0, -148],
+            [4, 0, -178],
+            [-10, 0, -208],
+            [0, 0, -238],
+            [12, 0, -268]
+          ]
+        }
+
+        /* =====================================================================
+         * ตัวอย่างการเพิ่มด่านที่ 2 ต่อท้าย:
+         * ,{
+         *   id: 2,
+         *   name: 'ด่านที่ 2: ตลาดน้ำหลังเมรุยามดึก',
+         *   durationSec: 75,
+         *   railSpeedFactor: 1.25,
+         *   sky: { top: '#0c102b', mid: '#212654', horizon: '#5a3d7a', glow: '#9bd8ff' },
+         *   fog: { color: 0x1b2248, near: 18, far: 82 },
+         *   waterColor: 0x111936,
+         *   ambientLight: { color: 0x8ea8ff, intensity: 0.9 },
+         *   sunLight: { color: 0xc2d5ff, intensity: 1.1 },
+         *   enemyPool: [
+         *     { type: 'krasue', weight: 45 },
+         *     { type: 'bat', weight: 55 }
+         *     // เพิ่มศัตรูใหม่ เช่น { type: 'pob', weight: 30 }
+         *   ],
+         *   spawnIntervalStart: 1.2,
+         *   spawnIntervalEnd: 0.55,
+         *   maxSimultaneous: 8,
+         *   rewardItemId: 'holy_bell',
+         *   railPoints: [ ... ]
+         * }
+         * ===================================================================== */
+      ];
+
+      // โครงสร้างเซฟข้อมูลและไอเทมที่ปลดล็อก
+      function loadSave() {
+        try {
+          const raw = localStorage.getItem(SAVE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            return {
+              unlockedItems: Array.isArray(parsed.unlockedItems) ? parsed.unlockedItems : [],
+              completedLevels: Array.isArray(parsed.completedLevels) ? parsed.completedLevels : [],
+              bestScore: Number(parsed.bestScore) || 0
+            };
+          }
+        } catch (e) { /* ignore storage errors */ }
+        return { unlockedItems: [], completedLevels: [], bestScore: 0 };
+      }
+
+      function persistSave(data) {
+        try {
+          localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+        } catch (e) { /* ignore storage errors */ }
+      }
+
+      const saveData = loadSave();
+
+      function unlockItem(itemId) {
+        if (!itemId || !ITEM_CATALOG[itemId]) return false;
+        if (!saveData.unlockedItems.includes(itemId)) {
+          saveData.unlockedItems.push(itemId);
+          persistSave(saveData);
+          return true;
+        }
+        return false;
+      }
+
+      // เตรียมโครงสร้างท่าไม้ตายสำหรับใช้ไอเทมที่ปลดล็อกแล้วในด่านที่ 2+
+      const ULTIMATE_HANDLERS = {
+        magic_pot: (ctx) => {
+          // โค้ดพร้อมใช้งานเมื่อเปิดด่านที่ 2: ดูดผีทั้งหมดบนจอเข้าหม้อลงอาคม
+          let count = 0;
+          ctx.enemies.forEach((enemy) => {
+            if (!enemy.purified) {
+              ctx.purifyEnemy(enemy, true);
+              count++;
+            }
+          });
+          return count;
+        }
+      };
+
+      /* =========================================================================
+       * 2) 24x24 PIXEL ART ENGINE (Chibi Cute Style, Crisp NearestFilter)
+       * ========================================================================= */
+
+      function drawPixelGrid(grid, palette, size = 24) {
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingEnabled = false;
+        for (let y = 0; y < grid.length; y++) {
+          const row = grid[y];
+          for (let x = 0; x < row.length; x++) {
+            const ch = row[x];
+            const color = palette[ch];
+            if (color) {
+              ctx.fillStyle = color;
+              ctx.fillRect(x, y, 1, 1);
+            }
+          }
+        }
+        return canvas;
+      }
+
+      function canvasToCrispTexture(canvas) {
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.magFilter = THREE.NearestFilter;
+        tex.minFilter = THREE.NearestFilter;
+        tex.generateMipmaps = false;
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      // Palettes (dark crisp outline + soft skin + rosy pink cheeks + warm glows)
+      const PALETTES = {
+        krasue: {
+          'K': '#231123', // dark outline
+          'H': '#3a224d', // dark purple hair
+          'h': '#5d3978', // hair highlight
+          'S': '#fff0e6', // cute pale skin
+          's': '#f4d1c2', // soft skin shade
+          'E': '#1f1024', // big shiny eyes
+          'W': '#ffffff', // eye sparkle
+          'P': '#ff8fab', // rosy pink cheek
+          'M': '#e0577c', // cute smile/lip
+          'G': '#7ef9ff', // spectral mint glow
+          'g': '#35d0c4', // glow rim
+          'Y': '#ffe66d', // golden twinkle
+          'R': '#ff6b6b'  // tiny floating heart/wisp tint
+        },
+        bat: {
+          'K': '#1f1129', // dark outline
+          'B': '#4f3570', // bat body purple
+          'b': '#73509e', // bat highlight
+          'I': '#f7b2c4', // inner ear pink
+          'S': '#382252', // wing dark
+          'W': '#ffffff', // eye glint / tiny fang
+          'E': '#1b0f26', // sleepy eye lid
+          'P': '#ff8fab', // pink cheek
+          'Y': '#ffe066'  // sleepy zzz sparkle
+        },
+        lotus: {
+          'K': '#6e3200', // warm golden outline
+          'G': '#ffd166', // bright gold
+          'g': '#ff9f1c', // amber gold
+          'Y': '#fff6b8', // radiant core
+          'W': '#ffffff', // sparkle white
+          'P': '#ffb3c6', // soft lotus pink tint
+          'p': '#ff7597'  // lotus petal edge
+        },
+        magic_pot: {
+          'K': '#2a120a', // crisp dark outline
+          'C': '#9e532b', // clay pot brown
+          'c': '#c9723c', // clay highlight
+          'd': '#6e3418', // clay shade
+          'R': '#e63946', // red talisman cloth
+          'r': '#b51f2d', // red cloth fold
+          'Y': '#ffd166', // sacred gold yarn / yant rune
+          'y': '#ff9f1c', // yant shade
+          'W': '#fff8e0'  // sparkle highlight
+        }
+      };
+
+      // --- 24x24: ผีกระสือจิ๋ว (Frame 1) ---
+      const KRASUE_F1 = [
+        '..........YYYY..........',
+        '........KKHHHHKK........',
+        '......KKHHhhhhHHKK......',
+        '.....KHHhhHHHHhhHHK.....',
+        '....KHHhHHHHHHHHhHHK....',
+        '...KHHSSSSSSSSSSSSHHK...',
+        '...KHSWWWWSSSSWWWWSK...',
+        '...KHSEEEESSSSEEEESK...',
+        '...KHSEWWESSSSEWWESK...',
+        '...KHSEEEESSSSEEEESK...',
+        '...KHSPPPSSSSSSPPPSK...',
+        '....KSSSSSSMMSSSSSK.....',
+        '....KsSSSSSSSSSSSsK.....',
+        '.....KKsssssssssKK......',
+        '.......KGGGGGGGK........',
+        '......KGgYYYYYgGK.......',
+        '.....KGGgGgggGgGGK......',
+        '......KggG..GGggK...Y...',
+        '..Y...Kgg...gGggK..YWY..',
+        '.......Kg...gggK....Y...',
+        '........K...ggK.........',
+        '............gK..........',
+        '...........K............',
+        '........................'
+      ];
+
+      // --- 24x24: ผีกระสือจิ๋ว (Frame 2: floating wisp sway + blink sparkle) ---
+      const KRASUE_F2 = [
+        '........Y...............',
+        '.......YWY..KKHHHHKK....',
+        '........Y.KKHHhhhhHHKK..',
+        '.....KHHhhHHHHhhHHK.....',
+        '....KHHhHHHHHHHHhHHK....',
+        '...KHHSSSSSSSSSSSSHHK...',
+        '...KHSWWWWSSSSWWWWSK...',
+        '...KHSEEEESSSSEEEESK...',
+        '...KHSEWWESSSSEWWESK...',
+        '...KHSEEEESSSSEEEESK...',
+        '...KHSPPPSSSSSSPPPSK...',
+        '....KSSSSSMMMMSSSSK.....',
+        '....KsSSSSSSSSSSSsK.....',
+        '.....KKsssssssssKK......',
+        '.......KGGGGGGGK........',
+        '......KGgRRRRRgGK.......',
+        '.....KGGgGYYYgGgGGK.....',
+        '.....KggG.gG..GGggK.....',
+        '......Kg..gg...gggK.....',
+        '..........Kg...ggK...Y..',
+        '..........K.....K...YWY.',
+        '................K....Y..',
+        '........................',
+        '........................'
+      ];
+
+      // --- 24x24: ค้างคาวง่วงนอน (Frame 1: wings UP) ---
+      const BAT_F1 = [
+        '........................',
+        '.KK..................KK.',
+        'KSSK....KK....KK....KSSK',
+        'KSbSK..KBIK..KIBK..KSbSK',
+        'KSbSSKKBBBBBBBBBBKKSSbSK',
+        'KSbbSBBBBbbbbbbBBBBSbbSK',
+        'KSSbSBBBbbbbbbbbBBBSbSSK',
+        '.KSSKBBBBBBBBBBBBBBKSSK.',
+        '..KKKBBBKKKKKKKKBBBKKK..',
+        '....KBBBKSSSSSSKBBBK....',
+        '....KBBBKEEEEEKEBBBK....',
+        '....KBBBKEWEEKEWEBBK....',
+        '....KBBBSPPPPPPSBBBK....',
+        '....KBBBBSSWWSSBBBBK....',
+        '.....KBBBBBBBBBBBBK.....',
+        '......KBBbbbbbbBBK......',
+        '.......KKBBBBBBKK..YY...',
+        '.........KBBBBK.....Y...',
+        '..........KKKK.....YY...',
+        '........................',
+        '........................',
+        '........................',
+        '........................',
+        '........................'
+      ];
+
+      // --- 24x24: ค้างคาวง่วงนอน (Frame 2: wings DOWN) ---
+      const BAT_F2 = [
+        '........................',
+        '........................',
+        '........KK....KK........',
+        '.......KBIK..KIBK...YY..',
+        '.......BBBBBBBBBB....Y..',
+        '......BBBBbbbbbbBB..YY..',
+        '.....BBBbbbbbbbbBBB.....',
+        '.....BBBBBBBBBBBBBB.....',
+        '....KBBBKKKKKKKKBBBK....',
+        '..KKKBBBKSSSSSSKBBBKKK..',
+        '.KSSKBBBKEEEEEKEBBBKSSK.',
+        'KSbSKBBBKEEEEEEKBBBKSbSK',
+        'KSbbSBBBSPPPPPPSBBBSbbSK',
+        'KSbSSBBBBSSWWSSBBBBSSbSK',
+        'KSSbSKBBBBBBBBBBBBKSbSSK',
+        'KSSK..KBBbbbbbbBBK..KSSK',
+        '.KK....KKBBBBBBKK....KK.',
+        '.........KBBBBK.........',
+        '..........KKKK..........',
+        '........................',
+        '........................',
+        '........................',
+        '........................',
+        '........................'
+      ];
+
+      // --- 24x24: ดอกบัว/วงแหวนแสงสีทอง (Purified effect) ---
+      const LOTUS_F1 = [
+        '...........YY...........',
+        '..........YWWY..........',
+        '....Y.....YGGY.....Y....',
+        '...YGY...KGGGGK...YGY...',
+        '....Y...KGPPPPGK...Y....',
+        '.......KGGPWWPGGK.......',
+        '..KKKK.KGPPWWPPGK.KKKK..',
+        '.KGGggKKGPWWWWPGKKggGGK.',
+        '.KGPpGGKGPPWWPPGKGGpPGK.',
+        '..KGpPGKKGPPPPGGKKGPpGK.',
+        '..KGGpPGKGGGGGGKGPpGGK..',
+        '...KGGpGGgYYYYgGGpGGK...',
+        '....KKGGGGYYYYGGGGKK....',
+        '......KKgGGYYGGgKK......',
+        '....Y...KKGGGGKK...Y....',
+        '...YWY....KKKK....YWY...',
+        '....Y..GGGGGGGGGG..Y....',
+        '......GYYYYYYYYYYG......',
+        '.......GGGGGGGGGG.......',
+        '..........gGGg..........',
+        '...........YY...........',
+        '........................',
+        '........................',
+        '........................'
+      ];
+
+      // --- 24x24: หม้อลงอาคม (ผ้ายันต์สีแดง) ---
+      const MAGIC_POT_24 = [
+        '...........YY...........',
+        '..........YWY...........',
+        '......KKKKKKKKKKKK......',
+        '.....KRRRRRRRRRRRRK.....',
+        '....KRRrrYYYYYYrrRRK....',
+        '....KRRRRYYWWYYRRRRK....',
+        '.....KKKRYYWWYYRKKK.....',
+        '......KKRYYYYYYRKK......',
+        '.....KCCRRRRRRRRCCK.....',
+        '....KCCCcRYrrYRcCCCK....',
+        '...KCCcCCRRYYRRCCcCCK...',
+        '..KCCcCCCrrYYrrCCCcCCK..',
+        '..KCCCCCCrRYYRrCCCCCCK..',
+        '..KCCCCCdRYYYYRdCCCCCK..',
+        '..KCCCCddRryyrRddCCCCK..',
+        '..KCCCdddRRRRRRdddCCCK..',
+        '...KCCddddKKKKddddCCK...',
+        '...KCCddddddddddddCCK...',
+        '....KCCddddddddddCCK....',
+        '.....KKCCddddddCCKK.....',
+        '.......KKKKKKKKKK.......',
+        '....Y..............Y....',
+        '...YWY............YWY...',
+        '....Y..............Y....'
+      ];
+
+      // Ensure every row is strictly 24 chars (pad/slice safety)
+      const normalizeGrid = (rows) => rows.map(r => (r + '........................').slice(0, 24));
+
+      const SPRITE_CANVASES = {
+        krasue: [
+          drawPixelGrid(normalizeGrid(KRASUE_F1), PALETTES.krasue),
+          drawPixelGrid(normalizeGrid(KRASUE_F2), PALETTES.krasue)
+        ],
+        bat: [
+          drawPixelGrid(normalizeGrid(BAT_F1), PALETTES.bat),
+          drawPixelGrid(normalizeGrid(BAT_F2), PALETTES.bat)
+        ],
+        lotus: [
+          drawPixelGrid(normalizeGrid(LOTUS_F1), PALETTES.lotus)
+        ],
+        magic_pot: [
+          drawPixelGrid(normalizeGrid(MAGIC_POT_24), PALETTES.magic_pot)
+        ]
+      };
+
+      const SPRITE_TEXTURES = {
+        krasue: SPRITE_CANVASES.krasue.map(canvasToCrispTexture),
+        bat: SPRITE_CANVASES.bat.map(canvasToCrispTexture),
+        lotus: SPRITE_CANVASES.lotus.map(canvasToCrispTexture),
+        magic_pot: SPRITE_CANVASES.magic_pot.map(canvasToCrispTexture)
+      };
+
+      // Paint crisp UI preview canvases on start & reward screens
+      function paintPreviewCanvas(elementId, spriteKey, frameIdx = 0) {
+        const el = document.getElementById(elementId);
+        if (!el) return;
+        const ctx = el.getContext('2d');
+        ctx.imageSmoothingEnabled = false;
+        ctx.clearRect(0, 0, el.width, el.height);
+        ctx.drawImage(SPRITE_CANVASES[spriteKey][frameIdx], 0, 0);
+      }
+
+      paintPreviewCanvas('preview-krasue', 'krasue', 0);
+      paintPreviewCanvas('preview-bat', 'bat', 0);
+      paintPreviewCanvas('preview-lotus', 'lotus', 0);
+      paintPreviewCanvas('reward-item-canvas', 'magic_pot', 0);
+
+      // Animate start screen sprite previews
+      let previewFrame = 0;
+      setInterval(() => {
+        if (!document.getElementById('screen-start').classList.contains('hidden')) {
+          previewFrame = 1 - previewFrame;
+          paintPreviewCanvas('preview-krasue', 'krasue', previewFrame);
+          paintPreviewCanvas('preview-bat', 'bat', previewFrame);
+        }
+      }, 260);
+
+      /* =========================================================================
+       * 3) WEB AUDIO API: 8-BIT ACTION CHIPTUNE (CONTRA-INSPIRED + THAI FLAVOR)
+       *    148 BPM, Driving Bass, Heroic Square Wave Lead, White Noise Drums
+       * ========================================================================= */
+
+      class RetroAudioEngine {
+        constructor() {
+          this.ctx = null;
+          this.masterGain = null;
+          this.bgmGain = null;
+          this.sfxGain = null;
+          this.noiseBuffer = null;
+
+          this.bgmEnabled = true;
+          this.sfxEnabled = true;
+          this.isPlayingBgm = false;
+          this.bpm = 148;
+          this.stepIndex = 0;
+          this.nextNoteTime = 0;
+          this.schedulerTimer = null;
+
+          // A minor + Thai pentatonic heroic riff (Contra energy meets Siamese temple!)
+          // MIDI note numbers (0 = rest)
+          this.leadPattern = [
+            // Bar 1
+            69, 0, 72, 74, 76, 0, 74, 72, 69, 0, 67, 69, 72, 0, 69, 0,
+            // Bar 2
+            76, 0, 79, 81, 79, 0, 76, 74, 72, 0, 74, 76, 74, 0, 0, 0,
+            // Bar 3
+            69, 0, 72, 74, 76, 0, 79, 76, 81, 0, 79, 76, 74, 0, 72, 0,
+            // Bar 4
+            76, 74, 72, 69, 67, 69, 72, 74, 76, 0, 72, 0, 69, 0, 0, 0
+          ];
+
+          this.bassPattern = [
+            // Driving 8th-note Contra bassline
+            45, 45, 57, 45, 45, 45, 55, 45, 45, 45, 57, 45, 43, 43, 55, 43,
+            41, 41, 53, 41, 41, 41, 53, 41, 43, 43, 55, 43, 43, 43, 52, 43,
+            45, 45, 57, 45, 45, 45, 57, 45, 48, 48, 60, 48, 43, 43, 55, 43,
+            41, 41, 53, 41, 43, 43, 55, 43, 40, 40, 52, 40, 45, 0, 45, 0
+          ];
+
+          this.arpPattern = [
+            // Subtle high sparkling harmony
+            76, 0, 0, 0, 72, 0, 0, 0, 76, 0, 0, 0, 74, 0, 0, 0,
+            72, 0, 0, 0, 69, 0, 0, 0, 74, 0, 0, 0, 71, 0, 0, 0,
+            76, 0, 0, 0, 79, 0, 0, 0, 81, 0, 0, 0, 79, 0, 0, 0,
+            77, 0, 0, 0, 74, 0, 0, 0, 76, 0, 0, 0, 72, 0, 0, 0
+          ];
+        }
+
+        ensureContext() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AudioCtx();
+            this.masterGain = this.ctx.createGain();
+            this.masterGain.gain.value = 0.72;
+            this.masterGain.connect(this.ctx.destination);
+
+            this.bgmGain = this.ctx.createGain();
+            this.bgmGain.gain.value = this.bgmEnabled ? 0.34 : 0;
+            this.bgmGain.connect(this.masterGain);
+
+            this.sfxGain = this.ctx.createGain();
+            this.sfxGain.gain.value = this.sfxEnabled ? 0.68 : 0;
+            this.sfxGain.connect(this.masterGain);
+
+            // Create shared white noise buffer for drums & holy water spray
+            const bufSize = this.ctx.sampleRate * 1.5;
+            this.noiseBuffer = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+            const data = this.noiseBuffer.getChannelData(0);
+            for (let i = 0; i < bufSize; i++) {
+              data[i] = Math.random() * 2 - 1;
+            }
+          }
+          if (this.ctx.state === 'suspended') {
+            this.ctx.resume();
+          }
+        }
+
+        midiToFreq(midi) {
+          return 440 * Math.pow(2, (midi - 69) / 12);
+        }
+
+        setBgmEnabled(enabled) {
+          this.bgmEnabled = enabled;
+          if (this.bgmGain && this.ctx) {
+            this.bgmGain.gain.setTargetAtTime(enabled ? 0.34 : 0, this.ctx.currentTime, 0.03);
+          }
+        }
+
+        setSfxEnabled(enabled) {
+          this.sfxEnabled = enabled;
+          if (this.sfxGain && this.ctx) {
+            this.sfxGain.gain.setTargetAtTime(enabled ? 0.68 : 0, this.ctx.currentTime, 0.02);
+          }
+        }
+
+        startBgm() {
+          this.ensureContext();
+          if (this.isPlayingBgm) return;
+          this.isPlayingBgm = true;
+          this.stepIndex = 0;
+          this.nextNoteTime = this.ctx.currentTime + 0.06;
+          this.schedulerTimer = setInterval(() => this.scheduleLoop(), 25);
+        }
+
+        stopBgm() {
+          this.isPlayingBgm = false;
+          if (this.schedulerTimer) {
+            clearInterval(this.schedulerTimer);
+            this.schedulerTimer = null;
+          }
+        }
+
+        scheduleLoop() {
+          if (!this.isPlayingBgm || !this.ctx) return;
+          const secondsPerStep = 60 / this.bpm / 4; // 16th notes
+          const lookahead = 0.12;
+          while (this.nextNoteTime < this.ctx.currentTime + lookahead) {
+            this.playStep(this.stepIndex, this.nextNoteTime, secondsPerStep);
+            this.nextNoteTime += secondsPerStep;
+            this.stepIndex = (this.stepIndex + 1) % this.leadPattern.length;
+          }
+        }
+
+        playStep(step, time, stepDur) {
+          if (!this.bgmEnabled) return;
+
+          // 1) Lead Square Wave (Heroic Contra/Thai melody)
+          const lead = this.leadPattern[step];
+          if (lead > 0) {
+            this.tone('square', this.midiToFreq(lead), time, stepDur * 1.35, 0.16, this.bgmGain);
+          }
+
+          // 2) Driving Bassline (Triangle + punchy sawtooth harmonic)
+          const bass = this.bassPattern[step];
+          if (bass > 0) {
+            this.tone('triangle', this.midiToFreq(bass), time, stepDur * 0.92, 0.42, this.bgmGain);
+            this.tone('sawtooth', this.midiToFreq(bass), time, stepDur * 0.55, 0.10, this.bgmGain);
+          }
+
+          // 3) Subtle counter-arpeggio
+          const arp = this.arpPattern[step];
+          if (arp > 0) {
+            this.tone('square', this.midiToFreq(arp), time, stepDur * 0.85, 0.055, this.bgmGain);
+          }
+
+          // 4) White Noise Drums (Kick on 0,4,8,12 / Snare on 4,12 / Hi-hat every even)
+          const local = step % 16;
+          if (local === 0 || local === 6 || local === 8 || local === 14) {
+            this.playKick(time);
+          }
+          if (local === 4 || local === 12) {
+            this.playSnare(time);
+          }
+          if (step % 2 === 0) {
+            this.playHiHat(time, local % 4 === 2 ? 0.055 : 0.03);
+          }
+        }
+
+        tone(type, freq, time, duration, volume, dest) {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, time);
+          gain.gain.setValueAtTime(volume, time);
+          gain.gain.exponentialRampToValueAtTime(0.001, time + duration);
+          osc.connect(gain);
+          gain.connect(dest);
+          osc.start(time);
+          osc.stop(time + duration + 0.01);
+        }
+
+        playKick(time) {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(145, time);
+          osc.frequency.exponentialRampToValueAtTime(38, time + 0.1);
+          gain.gain.setValueAtTime(0.45, time);
+          gain.gain.exponentialRampToValueAtTime(0.001, time + 0.11);
+          osc.connect(gain);
+          gain.connect(this.bgmGain);
+          osc.start(time);
+          osc.stop(time + 0.12);
+        }
+
+        playSnare(time) {
+          const src = this.ctx.createBufferSource();
+          src.buffer = this.noiseBuffer;
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(1900, time);
+          filter.Q.setValueAtTime(0.8, time);
+          const gain = this.ctx.createGain();
+          gain.gain.setValueAtTime(0.24, time);
+          gain.gain.exponentialRampToValueAtTime(0.001, time + 0.11);
+          src.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.bgmGain);
+          src.start(time);
+          src.stop(time + 0.12);
+        }
+
+        playHiHat(time, volume) {
+          const src = this.ctx.createBufferSource();
+          src.buffer = this.noiseBuffer;
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'highpass';
+          filter.frequency.setValueAtTime(6800, time);
+          const gain = this.ctx.createGain();
+          gain.gain.setValueAtTime(volume, time);
+          gain.gain.exponentialRampToValueAtTime(0.001, time + 0.035);
+          src.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.bgmGain);
+          src.start(time);
+          src.stop(time + 0.04);
+        }
+
+        /* --- Sound Effects (SFX) --- */
+
+        // เสียงฉีดน้ำมนต์ "ฟู่-ซ่า"
+        playSpray() {
+          if (!this.sfxEnabled) return;
+          this.ensureContext();
+          const now = this.ctx.currentTime;
+          const src = this.ctx.createBufferSource();
+          src.buffer = this.noiseBuffer;
+
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(2800 + Math.random() * 900, now);
+          filter.frequency.exponentialRampToValueAtTime(1100, now + 0.11);
+          filter.Q.value = 1.4;
+
+          const gain = this.ctx.createGain();
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+
+          src.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.sfxGain);
+          src.start(now);
+          src.stop(now + 0.13);
+
+          // Tiny golden shimmer ping
+          this.tone('sine', 1320 + Math.random() * 240, now, 0.06, 0.045, this.sfxGain);
+        }
+
+        // เสียงโดนผีได้แต้มบุญ "ปิ๊ง/ระฆังใสๆ"
+        playPurify() {
+          if (!this.sfxEnabled) return;
+          this.ensureContext();
+          const now = this.ctx.currentTime;
+          const notes = [880, 1174.66, 1567.98, 2093];
+          notes.forEach((freq, i) => {
+            this.tone('sine', freq, now + i * 0.032, 0.24, 0.16, this.sfxGain);
+            this.tone('triangle', freq * 1.5, now + i * 0.032, 0.14, 0.06, this.sfxGain);
+          });
+        }
+
+        // เสียงโดนโจมตี
+        playDamage() {
+          if (!this.sfxEnabled) return;
+          this.ensureContext();
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(240, now);
+          osc.frequency.exponentialRampToValueAtTime(52, now + 0.26);
+          gain.gain.setValueAtTime(0.32, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+          osc.connect(gain);
+          gain.connect(this.sfxGain);
+          osc.start(now);
+          osc.stop(now + 0.29);
+
+          // Crunch noise
+          const src = this.ctx.createBufferSource();
+          src.buffer = this.noiseBuffer;
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.value = 900;
+          const nGain = this.ctx.createGain();
+          nGain.gain.setValueAtTime(0.22, now);
+          nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+          src.connect(filter);
+          filter.connect(nGain);
+          nGain.connect(this.sfxGain);
+          src.start(now);
+          src.stop(now + 0.2);
+        }
+
+        // เสียงแฟนแฟร์ฉลองตอนได้รับ "หม้อลงอาคม"
+        playUnlockFanfare() {
+          if (!this.sfxEnabled) return;
+          this.ensureContext();
+          const now = this.ctx.currentTime;
+          const seq = [
+            { f: 523.25, t: 0.00, d: 0.12 },
+            { f: 659.25, t: 0.11, d: 0.12 },
+            { f: 783.99, t: 0.22, d: 0.12 },
+            { f: 1046.5, t: 0.34, d: 0.22 },
+            { f: 783.99, t: 0.56, d: 0.12 },
+            { f: 1046.5, t: 0.68, d: 0.55 },
+            { f: 1318.5, t: 0.68, d: 0.55 },
+            { f: 1567.98, t: 0.68, d: 0.55 }
+          ];
+          seq.forEach(n => {
+            this.tone('square', n.f, now + n.t, n.d, 0.13, this.sfxGain);
+            this.tone('triangle', n.f * 0.5, now + n.t, n.d, 0.12, this.sfxGain);
+          });
+        }
+      }
+
+      const audio = new RetroAudioEngine();
+
+      /* =========================================================================
+       * 4) THREE.JS 2.5D SCENE, CANAL RAIL PATH & BRASS HOLY WATER CANNON
+       * ========================================================================= */
+
+      const container = document.getElementById('game-container');
+      const canvas = document.getElementById('game-canvas');
+
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.08;
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 260);
+
+      // Dynamic groups per level
+      let levelEnvGroup = new THREE.Group();
+      scene.add(levelEnvGroup);
+
+      // Player boat rig (moves along CatmullRomCurve3 rail path)
+      const boatRig = new THREE.Group();
+      scene.add(boatRig);
+
+      // Camera sits inside boat rig
+      camera.position.set(0, 2.35, 0.2);
+      boatRig.add(camera);
+
+      // Lighting
+      const ambientLight = new THREE.AmbientLight(0xffb38a, 1.15);
+      scene.add(ambientLight);
+      const sunLight = new THREE.DirectionalLight(0xff9e5e, 1.35);
+      sunLight.position.set(16, 18, -32);
+      scene.add(sunLight);
+      const lanternLight = new THREE.PointLight(0xffae42, 1.6, 16);
+      lanternLight.position.set(0, 2.0, -2.5);
+      boatRig.add(lanternLight);
+
+      // --- Sky Dome (Warm orange-purple twilight gradient) ---
+      let skyMesh = null;
+      function buildSkyDome(skyCfg) {
+        if (skyMesh) {
+          scene.remove(skyMesh);
+          skyMesh.geometry.dispose();
+          skyMesh.material.dispose();
+        }
+        const skyCanvas = document.createElement('canvas');
+        skyCanvas.width = 64;
+        skyCanvas.height = 256;
+        const ctx = skyCanvas.getContext('2d');
+        const grad = ctx.createLinearGradient(0, 0, 0, 256);
+        grad.addColorStop(0.0, skyCfg.top);
+        grad.addColorStop(0.42, skyCfg.mid);
+        grad.addColorStop(0.56, skyCfg.horizon);
+        grad.addColorStop(0.62, skyCfg.glow);
+        grad.addColorStop(1.0, '#1e1030');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 64, 256);
+
+        // Soft twilight stars in upper sky
+        ctx.fillStyle = 'rgba(255, 244, 200, 0.78)';
+        for (let i = 0; i < 42; i++) {
+          const sx = (i * 19) % 64;
+          const sy = (i * 11) % 92;
+          ctx.fillRect(sx, sy, 1, 1);
+        }
+
+        const tex = new THREE.CanvasTexture(skyCanvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        const geo = new THREE.SphereGeometry(180, 24, 16);
+        const mat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false });
+        skyMesh = new THREE.Mesh(geo, mat);
+        scene.add(skyMesh);
+      }
+
+      // --- Boat Bow (visible at bottom edges of camera) ---
+      function buildBoatBow() {
+        const bow = new THREE.Group();
+        const woodMat = new THREE.MeshStandardMaterial({ color: 0x5c341d, roughness: 0.78 });
+        const trimMat = new THREE.MeshStandardMaterial({ color: 0xd4a03a, metalness: 0.55, roughness: 0.35 });
+
+        const sideGeo = new THREE.BoxGeometry(0.18, 0.42, 3.6);
+        const leftGunwale = new THREE.Mesh(sideGeo, woodMat);
+        leftGunwale.position.set(-1.32, 0.65, -2.0);
+        leftGunwale.rotation.y = -0.22;
+        bow.add(leftGunwale);
+
+        const rightGunwale = new THREE.Mesh(sideGeo, woodMat);
+        rightGunwale.position.set(1.32, 0.65, -2.0);
+        rightGunwale.rotation.y = 0.22;
+        bow.add(rightGunwale);
+
+        const deckGeo = new THREE.BoxGeometry(2.6, 0.16, 3.2);
+        const deck = new THREE.Mesh(deckGeo, new THREE.MeshStandardMaterial({ color: 0x452512, roughness: 0.85 }));
+        deck.position.set(0, 0.32, -2.0);
+        bow.add(deck);
+
+        // Front brass ornament / boat lantern glow
+        const prowPost = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 0.75, 8), trimMat);
+        prowPost.position.set(0, 0.78, -3.25);
+        bow.add(prowPost);
+
+        const prowGarland = new THREE.Mesh(
+          new THREE.TorusGeometry(0.14, 0.045, 6, 12),
+          new THREE.MeshBasicMaterial({ color: 0xffd166 })
+        );
+        prowGarland.position.set(0, 1.0, -3.22);
+        bow.add(prowGarland);
+
+        return bow;
+      }
+      const boatBow = buildBoatBow();
+      boatRig.add(boatBow);
+
+      // --- Brass Cylindrical Holy Water Cannon ("ปืนฉีดน้ำมนต์ทรงกระบอกทองเหลือง") ---
+      function buildBrassCannon() {
+        const pivot = new THREE.Group();
+        pivot.position.set(0.32, -0.58, -1.18); // mounted lower-right in front of camera
+
+        const brassMat = new THREE.MeshStandardMaterial({
+          color: 0xe6b44c,
+          metalness: 0.82,
+          roughness: 0.24,
+          emissive: 0x3b2200,
+          emissiveIntensity: 0.3
+        });
+        const darkBrassMat = new THREE.MeshStandardMaterial({
+          color: 0x996515,
+          metalness: 0.78,
+          roughness: 0.32
+        });
+        const redClothMat = new THREE.MeshStandardMaterial({
+          color: 0xd62828,
+          roughness: 0.7
+        });
+        const holyGlassMat = new THREE.MeshBasicMaterial({
+          color: 0xffe66d,
+          transparent: true,
+          opacity: 0.9
+        });
+
+        const gunBody = new THREE.Group();
+
+        // Main brass cylinder barrel
+        const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 1.15, 16), brassMat);
+        barrel.rotation.x = Math.PI / 2;
+        barrel.position.set(0, 0, -0.45);
+        gunBody.add(barrel);
+
+        // Decorative reinforcement rings
+        [-0.1, -0.45, -0.78].forEach((zPos, i) => {
+          const ring = new THREE.Mesh(
+            new THREE.TorusGeometry(i === 0 ? 0.145 : 0.125, 0.022, 8, 16),
+            darkBrassMat
+          );
+          ring.position.set(0, 0, zPos);
+          gunBody.add(ring);
+        });
+
+        // Flared nozzle tip
+        const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.095, 0.22, 16), brassMat);
+        nozzle.rotation.x = Math.PI / 2;
+        nozzle.position.set(0, 0, -1.08);
+        gunBody.add(nozzle);
+
+        // Sacred red cloth sash tied around the barrel
+        const sash = new THREE.Mesh(new THREE.CylinderGeometry(0.132, 0.132, 0.13, 14), redClothMat);
+        sash.rotation.x = Math.PI / 2;
+        sash.position.set(0, 0, -0.3);
+        gunBody.add(sash);
+
+        // Holy water glowing sight crystal on top
+        const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.36, 12), holyGlassMat);
+        tank.rotation.x = Math.PI / 2;
+        tank.position.set(0, 0.16, -0.26);
+        gunBody.add(tank);
+
+        // Golden muzzle flash star
+        const muzzleFlash = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.24, 0),
+          new THREE.MeshBasicMaterial({ color: 0xfff3a1, transparent: true, opacity: 0.9 })
+        );
+        muzzleFlash.position.set(0, 0, -1.26);
+        muzzleFlash.visible = false;
+        gunBody.add(muzzleFlash);
+
+        // World anchor for nozzle spray origin
+        const muzzleAnchor = new THREE.Object3D();
+        muzzleAnchor.position.set(0, 0, -1.24);
+        gunBody.add(muzzleAnchor);
+
+        pivot.add(gunBody);
+        return { pivot, gunBody, muzzleFlash, muzzleAnchor };
+      }
+
+      const cannon = buildBrassCannon();
+      camera.add(cannon.pivot);
+
+      // --- Helper: Animated Water Texture ---
+      function createWaterTexture() {
+        const c = document.createElement('canvas');
+        c.width = 128;
+        c.height = 128;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#2d2459';
+        ctx.fillRect(0, 0, 128, 128);
+        for (let i = 0; i < 60; i++) {
+          const x = (i * 37) % 128;
+          const y = (i * 23) % 128;
+          const w = 14 + (i % 18);
+          ctx.fillStyle = i % 3 === 0 ? 'rgba(255, 190, 110, 0.22)' : 'rgba(130, 110, 210, 0.16)';
+          ctx.fillRect(x, y, w, 2);
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(3, 40);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      }
+
+      const waterTexture = createWaterTexture();
+
+      // --- Build 3D Canal Environment along CatmullRomCurve3 ---
+      let railCurve = null;
+      const lanternMeshes = [];
+
+      function createThaiSala(lanternMat) {
+        const g = new THREE.Group();
+        const woodMat = new THREE.MeshStandardMaterial({ color: 0x4b2a19, roughness: 0.85 });
+        const roofMat = new THREE.MeshStandardMaterial({ color: 0x8b2f1f, roughness: 0.7 });
+        const goldMat = new THREE.MeshStandardMaterial({ color: 0xe6b44c, metalness: 0.6, roughness: 0.3 });
+
+        // Platform
+        const base = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.5, 5.2), woodMat);
+        base.position.y = 1.1;
+        g.add(base);
+
+        // Pillars
+        const pillarGeo = new THREE.CylinderGeometry(0.16, 0.18, 3.6, 8);
+        [[-2.5, -2.0], [2.5, -2.0], [-2.5, 2.0], [2.5, 2.0]].forEach(([px, pz]) => {
+          const p = new THREE.Mesh(pillarGeo, woodMat);
+          p.position.set(px, 3.1, pz);
+          g.add(p);
+        });
+
+        // Two-tiered peaked Thai roof
+        const roof1 = new THREE.Mesh(new THREE.ConeGeometry(5.1, 2.2, 4), roofMat);
+        roof1.rotation.y = Math.PI / 4;
+        roof1.position.y = 5.6;
+        roof1.scale.set(1.18, 1, 0.96);
+        g.add(roof1);
+
+        const roof2 = new THREE.Mesh(new THREE.ConeGeometry(2.8, 1.8, 4), roofMat);
+        roof2.rotation.y = Math.PI / 4;
+        roof2.position.y = 7.1;
+        g.add(roof2);
+
+        // Golden finial tip
+        const spire = new THREE.Mesh(new THREE.ConeGeometry(0.18, 1.1, 6), goldMat);
+        spire.position.y = 8.4;
+        g.add(spire);
+
+        // Hanging warm orange lanterns
+        [[-2.4, 2.3], [2.4, 2.3]].forEach(([lx, lz]) => {
+          const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.38, 10, 10), lanternMat);
+          lantern.position.set(lx, 4.1, lz);
+          g.add(lantern);
+          lanternMeshes.push(lantern);
+        });
+
+        return g;
+      }
+
+      function createRiversideTree(hasLantern, lanternMat) {
+        const g = new THREE.Group();
+        const trunk = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.24, 0.38, 4.2, 7),
+          new THREE.MeshStandardMaterial({ color: 0x3b2416, roughness: 0.92 })
+        );
+        trunk.position.y = 2.1;
+        g.add(trunk);
+
+        const leafMat1 = new THREE.MeshStandardMaterial({ color: 0x264b3b, roughness: 0.85 });
+        const leafMat2 = new THREE.MeshStandardMaterial({ color: 0x335e44, roughness: 0.85 });
+
+        const crown1 = new THREE.Mesh(new THREE.DodecahedronGeometry(2.0, 0), leafMat1);
+        crown1.position.set(0, 4.9, 0);
+        crown1.scale.set(1.2, 0.85, 1.2);
+        g.add(crown1);
+
+        const crown2 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.4, 0), leafMat2);
+        crown2.position.set(0.7, 5.7, -0.4);
+        g.add(crown2);
+
+        if (hasLantern) {
+          const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), lanternMat);
+          lantern.position.set(1.25, 3.65, 0.4);
+          g.add(lantern);
+          lanternMeshes.push(lantern);
+        }
+
+        return g;
+      }
+
+      function createLanternPost(lanternMat) {
+        const g = new THREE.Group();
+        const pole = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.08, 0.11, 3.2, 6),
+          new THREE.MeshStandardMaterial({ color: 0x422618, roughness: 0.9 })
+        );
+        pole.position.y = 1.6;
+        g.add(pole);
+
+        const lantern = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.64, 0.54), lanternMat);
+        lantern.position.y = 3.2;
+        g.add(lantern);
+        lanternMeshes.push(lantern);
+
+        const cap = new THREE.Mesh(
+          new THREE.ConeGeometry(0.46, 0.34, 4),
+          new THREE.MeshStandardMaterial({ color: 0x6e2319 })
+        );
+        cap.rotation.y = Math.PI / 4;
+        cap.position.y = 3.68;
+        g.add(cap);
+        return g;
+      }
+
+      function createDistantChedi() {
+        const g = new THREE.Group();
+        const mat = new THREE.MeshStandardMaterial({
+          color: 0xd9a05b,
+          emissive: 0x3b1f00,
+          emissiveIntensity: 0.35,
+          roughness: 0.55
+        });
+        const base = new THREE.Mesh(new THREE.BoxGeometry(10, 4, 10), mat);
+        base.position.y = 2;
+        g.add(base);
+        const bell = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 4.2, 7.5, 12), mat);
+        bell.position.y = 7.5;
+        g.add(bell);
+        const spire = new THREE.Mesh(new THREE.ConeGeometry(1.4, 11, 10), mat);
+        spire.position.y = 16;
+        g.add(spire);
+        return g;
+      }
+
+      function buildLevelEnvironment(level) {
+        // Clear previous environment
+        scene.remove(levelEnvGroup);
+        levelEnvGroup = new THREE.Group();
+        lanternMeshes.length = 0;
+
+        // Sky & Fog & Lighting
+        buildSkyDome(level.sky);
+        scene.fog = new THREE.Fog(level.fog.color, level.fog.near, level.fog.far);
+        ambientLight.color.setHex(level.ambientLight.color);
+        ambientLight.intensity = level.ambientLight.intensity;
+        sunLight.color.setHex(level.sunLight.color);
+        sunLight.intensity = level.sunLight.intensity;
+
+        // CatmullRomCurve3 rail path
+        const pts = level.railPoints.map(p => new THREE.Vector3(p[0], p[1], p[2]));
+        railCurve = new THREE.CatmullRomCurve3(pts);
+
+        // Wide river plane beneath whole route
+        const riverGeo = new THREE.PlaneGeometry(180, 420);
+        const riverMat = new THREE.MeshStandardMaterial({
+          color: level.waterColor,
+          map: waterTexture,
+          roughness: 0.28,
+          metalness: 0.35,
+          emissive: 0x261233,
+          emissiveIntensity: 0.35
+        });
+        const river = new THREE.Mesh(riverGeo, riverMat);
+        river.rotation.x = -Math.PI / 2;
+        river.position.set(0, -0.05, -140);
+        levelEnvGroup.add(river);
+
+        // Shared glowing orange lantern material
+        const lanternMat = new THREE.MeshBasicMaterial({ color: 0xffa62b });
+        const bankMat = new THREE.MeshStandardMaterial({ color: 0x2f3e2e, roughness: 0.95 });
+
+        // Place canal banks, Thai salas, trees & lanterns along BOTH sides of the rail curve
+        const segments = 30;
+        const up = new THREE.Vector3(0, 1, 0);
+        for (let i = 0; i <= segments; i++) {
+          const t = i / segments;
+          const pos = railCurve.getPointAt(t);
+          const tangent = railCurve.getTangentAt(t);
+          const right = new THREE.Vector3().crossVectors(tangent, up).normalize();
+
+          [-1, 1].forEach((side) => {
+            // Bank mound segment
+            const bank = new THREE.Mesh(new THREE.BoxGeometry(10, 1.3, 12.5), bankMat);
+            const bankPos = pos.clone().addScaledVector(right, side * 14.5);
+            bank.position.set(bankPos.x, 0.2, bankPos.z);
+            bank.rotation.y = Math.atan2(tangent.x, tangent.z);
+            levelEnvGroup.add(bank);
+
+            // Lantern post closer to water edge
+            if (i % 2 === 0) {
+              const post = createLanternPost(lanternMat);
+              const postPos = pos.clone().addScaledVector(right, side * 9.8);
+              post.position.set(postPos.x, 0.1, postPos.z);
+              post.rotation.y = Math.atan2(tangent.x, tangent.z);
+              levelEnvGroup.add(post);
+            }
+
+            // Alternate Thai Sala pavilions & glowing trees
+            if (i % 5 === 1 && side === (i % 2 === 0 ? 1 : -1)) {
+              const sala = createThaiSala(lanternMat);
+              const salaPos = pos.clone().addScaledVector(right, side * 13.6);
+              sala.position.set(salaPos.x, 0.1, salaPos.z);
+              sala.rotation.y = Math.atan2(tangent.x, tangent.z) + (side === 1 ? -Math.PI / 2 : Math.PI / 2);
+              levelEnvGroup.add(sala);
+            } else {
+              const tree = createRiversideTree(i % 3 === 0, lanternMat);
+              const dist = 13.0 + (Math.sin(i * 3.7 + side) * 2.2 + 2.2);
+              const treePos = pos.clone().addScaledVector(right, side * dist);
+              tree.position.set(treePos.x, 0.25, treePos.z);
+              tree.rotation.y = (i * 1.1) + side;
+              const sc = 0.85 + ((i * 7 + (side > 0 ? 3 : 0)) % 5) * 0.1;
+              tree.scale.setScalar(sc);
+              levelEnvGroup.add(tree);
+            }
+          });
+        }
+
+        // Temple Chedi landmark at the horizon end of the canal
+        const endPt = railCurve.getPointAt(0.98);
+        const chedi = createDistantChedi();
+        chedi.position.set(endPt.x - 14, 0, endPt.z - 22);
+        levelEnvGroup.add(chedi);
+
+        // Place floating golden lotus lanterns gently on water edges for extra twilight charm
+        for (let i = 0; i < 18; i++) {
+          const t = (i + 0.5) / 18;
+          const pos = railCurve.getPointAt(t);
+          const tangent = railCurve.getTangentAt(t);
+          const right = new THREE.Vector3().crossVectors(tangent, up).normalize();
+          const side = i % 2 === 0 ? -1 : 1;
+          const floatPos = pos.clone().addScaledVector(right, side * (6.2 + (i % 3) * 0.8));
+          const lotusFloat = new THREE.Mesh(
+            new THREE.OctahedronGeometry(0.28, 0),
+            new THREE.MeshBasicMaterial({ color: 0xffd166 })
+          );
+          lotusFloat.position.set(floatPos.x, 0.18, floatPos.z);
+          levelEnvGroup.add(lotusFloat);
+          lanternMeshes.push(lotusFloat);
+        }
+
+        scene.add(levelEnvGroup);
+      }
+
+      /* =========================================================================
+       * 5) GAME STATE, ENEMIES, GOLDEN HOLY WATER SPRAY & EFFECTS
+       * ========================================================================= */
+
+      const state = {
+        mode: 'menu', // 'menu' | 'playing' | 'win' | 'gameover'
+        levelIndex: 0,
+        level: LEVELS[0],
+        elapsed: 0,
+        score: 0,
+        hp: 5,
+        maxHp: 5,
+        purifiedCount: 0,
+        spawnTimer: 0.6,
+        fireCooldown: 0,
+        isFiring: false,
+        recoil: 0,
+        shakeTime: 0,
+        shakeIntensity: 0,
+        pointerNdc: new THREE.Vector2(0, 0),
+        pointerClient: { x: window.innerWidth / 2, y: window.innerHeight / 2 },
+        enemies: [],
+        droplets: [],
+        sparkles: []
+      };
+
+      const raycaster = new THREE.Raycaster();
+      const enemyGroup = new THREE.Group();
+      scene.add(enemyGroup);
+      const fxGroup = new THREE.Group();
+      scene.add(fxGroup);
+
+      // Shared droplet & sparkle geometries/materials
+      const dropletGeo = new THREE.SphereGeometry(0.11, 7, 7);
+      const dropletMat = new THREE.MeshBasicMaterial({ color: 0xffe46b });
+      const dropletGlowMat = new THREE.MeshBasicMaterial({ color: 0xfff8c4 });
+
+      // DOM elements
+      const elHud = document.getElementById('hud');
+      const elHudScore = document.getElementById('hud-score');
+      const elHudHearts = document.getElementById('hud-hearts');
+      const elHudLevel = document.getElementById('hud-level-name');
+      const elHudTime = document.getElementById('hud-time');
+      const elHudFill = document.getElementById('hud-progress-fill');
+      const elHudTip = document.getElementById('hud-tip');
+      const elReticle = document.getElementById('reticle');
+      const elPopupLayer = document.getElementById('popup-layer');
+      const elDamageFlash = document.getElementById('damage-flash');
+      const elHolyFlash = document.getElementById('holy-flash');
+      const elScreenStart = document.getElementById('screen-start');
+      const elScreenWin = document.getElementById('screen-win');
+      const elScreenOver = document.getElementById('screen-gameover');
+      const elSavedBadge = document.getElementById('saved-unlock-badge');
+      const elToast = document.getElementById('toast');
+
+      let toastTimer = null;
+      function showToast(msg) {
+        elToast.textContent = msg;
+        elToast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => elToast.classList.remove('show'), 2800);
+      }
+
+      function refreshStartBadge() {
+        if (saveData.unlockedItems.includes('magic_pot')) {
+          elSavedBadge.classList.remove('hidden');
+        } else {
+          elSavedBadge.classList.add('hidden');
+        }
+      }
+      refreshStartBadge();
+
+      function renderHearts() {
+        elHudHearts.innerHTML = '';
+        for (let i = 0; i < state.maxHp; i++) {
+          const span = document.createElement('span');
+          span.className = 'heart' + (i >= state.hp ? ' lost' : '');
+          span.textContent = '❤️';
+          elHudHearts.appendChild(span);
+        }
+      }
+
+      function updateHud() {
+        elHudScore.textContent = state.score.toLocaleString('th-TH');
+        const remain = Math.max(0, Math.ceil(state.level.durationSec - state.elapsed));
+        elHudTime.textContent = `${remain} วิ`;
+        const pct = Math.min(100, (state.elapsed / state.level.durationSec) * 100);
+        elHudFill.style.width = `${pct}%`;
+      }
+
+      function spawnFloatingScore(worldPos, text) {
+        const projected = worldPos.clone().project(camera);
+        if (projected.z > 1) return;
+        const x = (projected.x * 0.5 + 0.5) * window.innerWidth;
+        const y = (-projected.y * 0.5 + 0.5) * window.innerHeight;
+        const div = document.createElement('div');
+        div.className = 'score-popup';
+        div.textContent = text;
+        div.style.left = `${x}px`;
+        div.style.top = `${y}px`;
+        elPopupLayer.appendChild(div);
+        setTimeout(() => div.remove(), 860);
+      }
+
+      // Weighted random enemy picker from level.enemyPool
+      function pickEnemyType(level) {
+        const total = level.enemyPool.reduce((sum, item) => sum + item.weight, 0);
+        let r = Math.random() * total;
+        for (const item of level.enemyPool) {
+          r -= item.weight;
+          if (r <= 0) return ENEMY_TYPES[item.type];
+        }
+        return ENEMY_TYPES[level.enemyPool[0].type];
+      }
+
+      function spawnEnemy() {
+        if (state.enemies.length >= state.level.maxSimultaneous) return;
+        const def = pickEnemyType(state.level);
+        const textures = SPRITE_TEXTURES[def.spriteKey];
+
+        const mat = new THREE.SpriteMaterial({
+          map: textures[0],
+          transparent: true,
+          alphaTest: 0.08,
+          depthWrite: false
+        });
+        const sprite = new THREE.Sprite(mat);
+        sprite.scale.set(def.scale, def.scale, 1);
+
+        // Place sprite relative to the camera's forward boat frame so curve turns feel super natural!
+        const startDist = 38 + Math.random() * 14;
+        const laneX = (Math.random() - 0.5) * 11.5;
+        const baseY = def.yMin + Math.random() * (def.yMax - def.yMin);
+
+        sprite.position.set(laneX, baseY, -startDist);
+        boatRig.add(sprite);
+
+        state.enemies.push({
+          def,
+          sprite,
+          textures,
+          hp: def.hp,
+          purified: false,
+          purifyAge: 0,
+          age: 0,
+          frameTimer: 0,
+          frameIndex: 0,
+          startDist,
+          laneX,
+          baseY,
+          swayPhase: Math.random() * Math.PI * 2,
+          hitFlash: 0
+        });
+      }
+
+      function purifyEnemy(enemy, fromUltimate = false) {
+        if (enemy.purified) return;
+        enemy.purified = true;
+        enemy.purifyAge = 0;
+
+        // Transform into 24x24 Pixel Art Golden Lotus / Halo!
+        enemy.sprite.material.map = SPRITE_TEXTURES.lotus[0];
+        enemy.sprite.material.color.setHex(0xffffff);
+        enemy.sprite.material.needsUpdate = true;
+        enemy.sprite.scale.set(2.8, 2.8, 1);
+
+        // Score & counters
+        state.score += enemy.def.score;
+        state.purifiedCount += 1;
+        updateHud();
+
+        // Sound & flash
+        audio.playPurify();
+        elHolyFlash.style.opacity = '0.85';
+        setTimeout(() => { elHolyFlash.style.opacity = '0'; }, 90);
+
+        // Floating "+100" popup
+        const wp = new THREE.Vector3();
+        enemy.sprite.getWorldPosition(wp);
+        spawnFloatingScore(wp, fromUltimate ? `ดูดผี! +${enemy.def.score}` : `+${enemy.def.score} แต้มบุญ`);
+
+        // Spawn golden burst sparkles around purified sprite (local to boatRig)
+        for (let i = 0; i < 8; i++) {
+          const sp = new THREE.Mesh(dropletGeo, i % 2 === 0 ? dropletGlowMat : dropletMat);
+          sp.position.copy(enemy.sprite.position);
+          const angle = (i / 8) * Math.PI * 2;
+          const spd = 2.2 + Math.random() * 2.5;
+          boatRig.add(sp);
+          state.sparkles.push({
+            mesh: sp,
+            vel: new THREE.Vector3(Math.cos(angle) * spd, Math.sin(angle) * spd + 1.2, (Math.random() - 0.5) * 1.5),
+            life: 0.55
+          });
+        }
+      }
+
+      function damagePlayer() {
+        if (state.mode !== 'playing') return;
+        state.hp = Math.max(0, state.hp - 1);
+        state.shakeTime = 0.34;
+        state.shakeIntensity = 0.24;
+        renderHearts();
+        audio.playDamage();
+
+        elDamageFlash.style.opacity = '1';
+        setTimeout(() => { elDamageFlash.style.opacity = '0'; }, 200);
+
+        if (state.hp <= 0) {
+          endGame('gameover');
+        }
+      }
+
+      function fireHolyWater() {
+        if (state.mode !== 'playing') return;
+        audio.playSpray();
+
+        // Recoil & muzzle flash
+        state.recoil = 1.0;
+        cannon.muzzleFlash.visible = true;
+        cannon.muzzleFlash.rotation.z = Math.random() * Math.PI;
+        cannon.muzzleFlash.scale.setScalar(0.85 + Math.random() * 0.45);
+        setTimeout(() => { cannon.muzzleFlash.visible = false; }, 55);
+
+        // Compute aim ray in world space
+        raycaster.setFromCamera(state.pointerNdc, camera);
+        const aimPointWorld = new THREE.Vector3();
+        raycaster.ray.at(28, aimPointWorld);
+
+        // Spawn golden holy water droplets flying from nozzle to target
+        const startWorld = new THREE.Vector3();
+        cannon.muzzleAnchor.getWorldPosition(startWorld);
+
+        const dirWorld = aimPointWorld.clone().sub(startWorld).normalize();
+        for (let i = 0; i < 4; i++) {
+          const drop = new THREE.Mesh(dropletGeo, i === 0 ? dropletGlowMat : dropletMat);
+          drop.position.copy(startWorld);
+          const spread = i === 0 ? 0.015 : 0.06;
+          const vel = dirWorld.clone().add(new THREE.Vector3(
+            (Math.random() - 0.5) * spread,
+            (Math.random() - 0.5) * spread,
+            (Math.random() - 0.5) * spread
+          )).multiplyScalar(42 + Math.random() * 8);
+          fxGroup.add(drop);
+          state.droplets.push({ mesh: drop, vel, life: 0.62 });
+        }
+
+        // Generous arcade hit detection (check distance from ray to each enemy sprite center)
+        let closestEnemy = null;
+        let closestDistZ = Infinity;
+
+        for (const enemy of state.enemies) {
+          if (enemy.purified) continue;
+          const wp = new THREE.Vector3();
+          enemy.sprite.getWorldPosition(wp);
+          const distToRay = raycaster.ray.distanceToPoint(wp);
+          if (distToRay <= enemy.def.hitRadius) {
+            const distFromCam = wp.distanceTo(camera.position);
+            if (distFromCam < closestDistZ) {
+              closestDistZ = distFromCam;
+              closestEnemy = enemy;
+            }
+          }
+        }
+
+        if (closestEnemy) {
+          closestEnemy.hp -= 1;
+          if (closestEnemy.hp <= 0) {
+            purifyEnemy(closestEnemy);
+          }
+        }
+      }
+
+      function clearDynamicEntities() {
+        for (const e of state.enemies) {
+          boatRig.remove(e.sprite);
+          e.sprite.material.dispose();
+        }
+        state.enemies.length = 0;
+
+        for (const d of state.droplets) fxGroup.remove(d.mesh);
+        state.droplets.length = 0;
+
+        for (const s of state.sparkles) boatRig.remove(s.mesh);
+        state.sparkles.length = 0;
+
+        elPopupLayer.innerHTML = '';
+      }
+
+      /* =========================================================================
+       * 6) GAME FLOW: START, CLEAR (REWARD UNLOCK), GAME OVER
+       * ========================================================================= */
+
+      function startLevel(levelIndex = 0) {
+        clearDynamicEntities();
+        state.levelIndex = levelIndex;
+        state.level = LEVELS[levelIndex] || LEVELS[0];
+        state.mode = 'playing';
+        state.elapsed = 0;
+        state.score = 0;
+        state.hp = state.maxHp;
+        state.purifiedCount = 0;
+        state.spawnTimer = 0.5;
+        state.fireCooldown = 0;
+        state.isFiring = false;
+        state.recoil = 0;
+        state.shakeTime = 0;
+
+        buildLevelEnvironment(state.level);
+        elHudLevel.textContent = state.level.name;
+        renderHearts();
+        updateHud();
+
+        elScreenStart.classList.add('hidden');
+        elScreenWin.classList.add('hidden');
+        elScreenOver.classList.add('hidden');
+        elHud.style.display = 'block';
+        elReticle.style.display = 'block';
+        elHudTip.classList.remove('hidden');
+        setTimeout(() => elHudTip.classList.add('hidden'), 4200);
+
+        // Start 8-bit Contra-style Chiptune BGM on user gesture!
+        audio.ensureContext();
+        audio.startBgm();
+      }
+
+      function endGame(result) {
+        state.mode = result;
+        state.isFiring = false;
+        elReticle.classList.remove('firing');
+        elReticle.style.display = 'none';
+        elHud.style.display = 'none';
+        audio.stopBgm();
+
+        if (state.score > saveData.bestScore) {
+          saveData.bestScore = state.score;
+          persistSave(saveData);
+        }
+
+        if (result === 'win') {
+          const rewardId = state.level.rewardItemId;
+          const reward = ITEM_CATALOG[rewardId];
+          unlockItem(rewardId);
+          if (!saveData.completedLevels.includes(state.level.id)) {
+            saveData.completedLevels.push(state.level.id);
+            persistSave(saveData);
+          }
+
+          if (reward) {
+            paintPreviewCanvas('reward-item-canvas', reward.spriteKey, 0);
+            document.getElementById('unlock-message').textContent = reward.unlockText;
+          }
+
+          document.getElementById('win-level-name').textContent = state.level.name;
+          document.getElementById('win-score').textContent = state.score.toLocaleString('th-TH');
+          document.getElementById('win-purified').textContent = state.purifiedCount.toLocaleString('th-TH');
+          elScreenWin.classList.remove('hidden');
+          refreshStartBadge();
+          audio.playUnlockFanfare();
+        } else {
+          document.getElementById('over-score').textContent = state.score.toLocaleString('th-TH');
+          document.getElementById('over-time').textContent = `${Math.floor(state.elapsed)} วิ`;
+          elScreenOver.classList.remove('hidden');
+        }
+      }
+
+      /* =========================================================================
+       * 7) INPUT HANDLING (MOUSE + TOUCH RESPONSIVE)
+       * ========================================================================= */
+
+      function updatePointer(clientX, clientY) {
+        state.pointerClient.x = clientX;
+        state.pointerClient.y = clientY;
+        state.pointerNdc.x = (clientX / window.innerWidth) * 2 - 1;
+        state.pointerNdc.y = -(clientY / window.innerHeight) * 2 + 1;
+        elReticle.style.left = `${clientX}px`;
+        elReticle.style.top = `${clientY}px`;
+      }
+
+      container.addEventListener('pointerdown', (e) => {
+        if (state.mode !== 'playing') return;
+        audio.ensureContext();
+        updatePointer(e.clientX, e.clientY);
+        state.isFiring = true;
+        elReticle.classList.add('firing');
+        if (state.fireCooldown <= 0) {
+          fireHolyWater();
+          state.fireCooldown = 0.14;
+        }
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        updatePointer(e.clientX, e.clientY);
+      });
+
+      const stopFiring = () => {
+        state.isFiring = false;
+        elReticle.classList.remove('firing');
+      };
+      window.addEventListener('pointerup', stopFiring);
+      window.addEventListener('pointercancel', stopFiring);
+
+      // UI Buttons
+      document.getElementById('btn-start').addEventListener('click', () => startLevel(0));
+      document.getElementById('btn-replay-win').addEventListener('click', () => startLevel(state.levelIndex));
+      document.getElementById('btn-replay-over').addEventListener('click', () => startLevel(state.levelIndex));
+      document.getElementById('btn-next-level').addEventListener('click', () => {
+        showToast('🏺 บันทึกหม้อลงอาคมไว้แล้ว! ด่านที่ 2 กำลังจะมาเร็วๆ นี้');
+      });
+
+      const btnBgm = document.getElementById('btn-bgm');
+      const btnSfx = document.getElementById('btn-sfx');
+
+      btnBgm.addEventListener('click', (e) => {
+        e.stopPropagation();
+        audio.ensureContext();
+        audio.setBgmEnabled(!audio.bgmEnabled);
+        btnBgm.classList.toggle('muted', !audio.bgmEnabled);
+        btnBgm.textContent = audio.bgmEnabled ? '🎵 เพลง' : '🔇 เพลง';
+      });
+
+      btnSfx.addEventListener('click', (e) => {
+        e.stopPropagation();
+        audio.ensureContext();
+        audio.setSfxEnabled(!audio.sfxEnabled);
+        btnSfx.classList.toggle('muted', !audio.sfxEnabled);
+        btnSfx.textContent = audio.sfxEnabled ? '🔊 เสียง' : '🔕 เสียง';
+      });
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      /* =========================================================================
+       * 8) MAIN ANIMATION LOOP
+       * ========================================================================= */
+
+      // Build Level 1 immediately so the start screen shows the live warm twilight canal!
+      buildLevelEnvironment(LEVELS[0]);
+
+      const clock = new THREE.Clock();
+      const lookTarget = new THREE.Vector3();
+      const aimWorldPos = new THREE.Vector3();
+
+      function updateBoatAlongRail(tNorm, globalTime) {
+        if (!railCurve) return;
+        const clampedT = Math.min(0.96, Math.max(0.0, tNorm));
+        const pos = railCurve.getPointAt(clampedT);
+        const ahead = railCurve.getPointAt(Math.min(0.995, clampedT + 0.035));
+
+        boatRig.position.set(pos.x, Math.sin(globalTime * 1.9) * 0.09, pos.z);
+        lookTarget.set(ahead.x, 0, ahead.z);
+        boatRig.lookAt(lookTarget);
+        // Flip because Three.js Object3D.lookAt aligns +Z, while camera looks down -Z
+        boatRig.rotateY(Math.PI);
+
+        // Gentle boat roll bobbing
+        boatBow.rotation.z = Math.sin(globalTime * 1.4) * 0.025;
+      }
+
+      function animate() {
+        requestAnimationFrame(animate);
+        const dt = Math.min(0.05, clock.getDelta());
+        const t = clock.elapsedTime;
+
+        // Animated water shimmer scrolling backward
+        waterTexture.offset.y -= dt * (state.mode === 'playing' ? 0.95 : 0.35);
+
+        // Gentle lantern flicker
+        for (let i = 0; i < lanternMeshes.length; i++) {
+          const pulse = 0.94 + Math.sin(t * 5.2 + i * 1.7) * 0.08;
+          lanternMeshes[i].scale.setScalar(pulse);
+        }
+
+        // Aim brass holy water cannon toward reticle
+        raycaster.setFromCamera(state.pointerNdc, camera);
+        raycaster.ray.at(16, aimWorldPos);
+        cannon.pivot.lookAt(aimWorldPos);
+        // Slight visual correction so brass barrel points naturally along +aim (since cylinder points -Z)
+        cannon.pivot.rotateY(Math.PI);
+
+        // Cannon recoil & vibration animation when spraying
+        if (state.recoil > 0) {
+          state.recoil = Math.max(0, state.recoil - dt * 7.5);
+          cannon.gunBody.position.z = state.recoil * 0.16;
+          cannon.gunBody.position.y = Math.sin(t * 60) * 0.025 * state.recoil;
+          cannon.gunBody.rotation.x = state.recoil * 0.12;
+        } else {
+          cannon.gunBody.position.set(0, Math.sin(t * 2.2) * 0.012, 0);
+          cannon.gunBody.rotation.x = 0;
+        }
+
+        // Camera shake on damage
+        if (state.shakeTime > 0) {
+          state.shakeTime -= dt;
+          camera.position.set(
+            (Math.random() - 0.5) * state.shakeIntensity,
+            2.35 + (Math.random() - 0.5) * state.shakeIntensity,
+            0.2
+          );
+        } else {
+          camera.position.set(0, 2.35, 0.2);
+        }
+
+        if (state.mode === 'playing') {
+          state.elapsed += dt;
+          const progress = Math.min(1, state.elapsed / state.level.durationSec);
+          updateBoatAlongRail(progress * 0.92, t);
+          updateHud();
+
+          // Continuous firing while holding mouse/finger
+          if (state.fireCooldown > 0) state.fireCooldown -= dt;
+          if (state.isFiring && state.fireCooldown <= 0) {
+            fireHolyWater();
+            state.fireCooldown = 0.145;
+          }
+
+          // Enemy spawning (speeds up smoothly as level progresses)
+          state.spawnTimer -= dt;
+          if (state.spawnTimer <= 0 && state.elapsed < state.level.durationSec - 1.5) {
+            spawnEnemy();
+            const interval = state.level.spawnIntervalStart +
+              (state.level.spawnIntervalEnd - state.level.spawnIntervalStart) * progress;
+            state.spawnTimer = interval * (0.85 + Math.random() * 0.35);
+          }
+
+          // Update enemies
+          for (let i = state.enemies.length - 1; i >= 0; i--) {
+            const e = state.enemies[i];
+            if (e.purified) {
+              e.purifyAge += dt;
+              e.sprite.position.y += dt * 3.1;
+              const fade = Math.max(0, 1 - e.purifyAge / 0.85);
+              e.sprite.material.opacity = fade;
+              e.sprite.scale.setScalar(2.6 + e.purifyAge * 1.4);
+              if (e.purifyAge >= 0.85) {
+                boatRig.remove(e.sprite);
+                e.sprite.material.dispose();
+                state.enemies.splice(i, 1);
+              }
+              continue;
+            }
+
+            e.age += dt;
+            // 2-frame Pixel Art sprite animation
+            e.frameTimer += dt;
+            if (e.frameTimer >= 1 / e.def.animFps) {
+              e.frameTimer = 0;
+              e.frameIndex = (e.frameIndex + 1) % e.textures.length;
+              e.sprite.material.map = e.textures[e.frameIndex];
+            }
+
+            // Approach boat smoothly along Z with cute floating sway/bob
+            const approach = e.age / e.def.travelDuration;
+            const z = -e.startDist + approach * (e.startDist - 2.6);
+            const sway = Math.sin(e.age * e.def.swaySpeed + e.swayPhase) * e.def.swayAmp;
+            const bob = Math.sin(e.age * e.def.bobSpeed + e.swayPhase) * e.def.bobAmp;
+            // Gently converge horizontally toward boat as they get close
+            const xConverge = (e.laneX + sway) * (1 - approach * 0.65);
+            const yConverge = e.baseY + bob - approach * 0.45;
+            e.sprite.position.set(xConverge, yConverge, z);
+
+            // Reached the boat!
+            if (z >= -2.75) {
+              boatRig.remove(e.sprite);
+              e.sprite.material.dispose();
+              state.enemies.splice(i, 1);
+              damagePlayer();
+            }
+          }
+
+          // Stage Clear check
+          if (state.elapsed >= state.level.durationSec && state.hp > 0) {
+            endGame('win');
+          }
+        } else {
+          // Gentle scenic cruise on the start / end screens
+          const demoT = (t * 0.018) % 0.92;
+          updateBoatAlongRail(demoT, t);
+        }
+
+        // Update golden holy water droplets
+        for (let i = state.droplets.length - 1; i >= 0; i--) {
+          const d = state.droplets[i];
+          d.life -= dt;
+          d.mesh.position.addScaledVector(d.vel, dt);
+          d.vel.y -= 9.5 * dt; // slight gravity arc
+          d.mesh.scale.setScalar(Math.max(0.01, d.life * 1.9));
+          if (d.life <= 0) {
+            fxGroup.remove(d.mesh);
+            state.droplets.splice(i, 1);
+          }
+        }
+
+        // Update purification sparkles
+        for (let i = state.sparkles.length - 1; i >= 0; i--) {
+          const s = state.sparkles[i];
+          s.life -= dt;
+          s.mesh.position.addScaledVector(s.vel, dt);
+          s.mesh.scale.setScalar(Math.max(0.01, s.life * 2.0));
+          if (s.life <= 0) {
+            boatRig.remove(s.mesh);
+            state.sparkles.splice(i, 1);
+          }
+        }
+
+        renderer.render(scene, camera);
+      }
+
+      animate();
+    })();
+  </script>
+</body>
+</html>
